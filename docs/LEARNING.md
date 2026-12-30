@@ -37,3 +37,21 @@ Authentication means identifying the account. Authorization means deciding what 
 Open server/app.mjs and identify where the user ID comes from. Find the SQL SELECT in getRecord. Explain why a client-supplied userId must never be used for authorization. Then trace the edit flow from EditApplication.jsx into workspace.js and WorkspaceProvider.jsx. This is a useful project discussion for placement interviews.
 
 Do not claim AI or auto-apply functionality yet. Add it after the reliable, deployed core is proven.
+
+## v1.1: SQLite to PostgreSQL
+
+Both engines support SQL, but SQLite stores a local file while PostgreSQL is a
+database server. In a shared-host deployment, a local file may disappear during
+a restart. PostgreSQL stores it separately from the application process.
+
+`server/database.mjs` adapts parameter syntax and identity columns. The API awaits
+all database operations because PostgreSQL uses asynchronous network I/O.
+`RETURNING id` works on both engines. The database returns numbers for IDs so
+the frontend's existing links continue working. Data and session access remain
+owner-scoped. For PATCH preferences, compare-and-swap avoids concurrent
+read/modify/write requests losing each other's changes.
+
+Deployment config deliberately fails without a database URL or HTTPS origin.
+The managed database secret belongs on the server, not in a Vite frontend bundle.
+The test suite runs the same requests against both real database engines, checking
+the observable behavior rather than assuming compatible syntax.

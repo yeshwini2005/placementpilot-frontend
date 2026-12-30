@@ -29,3 +29,30 @@ Not yet verified: user-machine execution of the upgraded source, mobile viewport
 - Production build: passed
 - Verified after integration into the original Git repository.
 
+
+## v1.1 PostgreSQL deployment preparation — 30 December 2026
+
+Base: user-provided Git archive at c8e8097c3cf0574ed358f515c326e765cba3b197.
+Executed with Node.js v24.24.0, npm 11.21.3, Vite 8.4.6, PostgreSQL 17.12
+(a temporary real local server), and actual headless Chromium.
+
+| Verification | Result |
+|---|---|
+| SQLite API/data/config/metrics | 15/15 passed |
+| PostgreSQL API/data/config/metrics | 15/15 passed |
+| Browser functional test with SQLite | 1/1 passed |
+| Browser functional test with PostgreSQL | 1/1 passed |
+| Responsive UI test | 1/1 passed |
+| Production frontend build | Passed |
+| npm run lint | Exit 0 |
+| npm audit --audit-level=high | 0 reported vulnerabilities |
+
+Total: 33 successful test executions across two database engines and browser
+scenarios (15 contract cases are deliberately repeated against both engines).
+The PostgreSQL server and browser binary used for verification lived outside
+the project; they are not dependencies of the deployed application.
+GitHub Actions is updated to provision a disposable PostgreSQL service and run
+both functional browser variants. The updated workflow has not yet run on
+GitHub's hosted runner. Render/Neon deployment, live TLS behavior, live
+persistence across redeploy, and independent security review remain unverified.
+Existing local data is not copied into a hosted database.
