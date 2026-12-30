@@ -43,9 +43,9 @@ Notification delivery, dark theme, password reset, resume/ATS AI, job aggregatio
 
 ## Why this architecture?
 
-React and the existing screens remain in place. Auth and workspace contexts coordinate API requests. A Node HTTP API validates every write, derives ownership from the session, and stores records in SQLite using parameterized queries. Passwords are salted and hashed with scrypt. Random opaque session tokens are sent in HttpOnly/SameSite cookies; only their SHA-256 hashes are stored. See [API contract](docs/API.md), [audit](docs/AUDIT.md) and [learning notes](docs/LEARNING.md).
+React and the existing screens remain in place. Auth and workspace contexts coordinate API requests. A Node HTTP API validates every write, derives ownership from the session, and stores records in SQLite locally or PostgreSQL when DATABASE_URL is configured. Both use parameterized queries. Passwords are salted and hashed with scrypt. Random opaque session tokens are sent in HttpOnly/SameSite cookies; only their SHA-256 hashes are stored. See [API contract](docs/API.md), [audit](docs/AUDIT.md) and [learning notes](docs/LEARNING.md).
 
-The database is created automatically in `data/nexora.sqlite` (ignored by Git). Do not commit this file or environment secrets. A new account is necessary; legacy localStorage entries are not automatically imported because older versions were shared across demo logins. Do not clear your existing browser's data before recovering any real records.
+The local SQLite database is created automatically in `data/nexora.sqlite` (ignored by Git). The hosted PostgreSQL database is separate; no local records are automatically imported. Do not commit this file or environment secrets. A new account is necessary; legacy localStorage entries are not automatically imported because older versions were shared across demo logins. Do not clear your existing browser's data before recovering any real records.
 
 ## Tests
 
@@ -55,22 +55,25 @@ npm run lint
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run test:ui
 ```
 
 The unit/API suite uses isolated temporary or in-memory databases. The browser suite builds the production frontend, starts an ephemeral local server against an in-memory database, and uses synthetic test users. It does not use your local account or database. If you already have an appropriate Chromium binary, set PLAYWRIGHT_CHROMIUM_EXECUTABLE to its absolute executable path.
 
-## Production readiness
+## Hosted portfolio demo
 
-For local development, cookies work over HTTP. Before exposing Nexora publicly, deploy behind HTTPS, set SECURE_COOKIES=true, use a persistent database volume and backups, configure HOST/PORT for the hosting environment, and review abuse protection, security headers, recovery/password verification, monitoring and accessibility. Current account rate limiting is in-memory and per socket IP; it is not a comprehensive production protection. Do not market the app as fully secured or deployed yet.
+Nexora v1.1 includes PostgreSQL support, a Render Blueprint, verified TLS database configuration, production-only HTTPS cookie/origin security and database health checks. GitHub Actions runs the same API contract against SQLite and a real PostgreSQL service, plus functional browser and responsive UI tests. The live deployment is still pending.
 
-Configuration variables: PORT (3001), HOST (127.0.0.1), NEXORA_DB (data/nexora.sqlite), SECURE_COOKIES (false locally).
+Follow [deployment and live verification instructions](docs/DEPLOYMENT.md). A hosted free-tier demo is not a production SLA. Never commit the database URL or use a local SQLite file on a host with ephemeral storage.
+
+Configuration: PORT (3001 locally), HOST (127.0.0.1 locally), NEXORA_DB (local SQLite file), DATABASE_URL (PostgreSQL), NODE_ENV (production requires PostgreSQL and HTTPS), APP_ORIGIN (explicit HTTPS origin or Render-provided external URL), SECURE_COOKIES (optional locally, enforced in production).
 
 ## Repository structure
 
 - `src/pages/` — original React pages, now connected to server-backed flows
 - `src/context/` — session and workspace providers/hooks
 - `src/lib/` — API client, action status and derived dashboard metrics
-- `server/` — HTTP API, validation, SQLite persistence and server entry
+- `server/` — HTTP API, validation, SQLite/PostgreSQL persistence and deployment configuration
 - `tests/` — API/data tests and browser scenario
 - `docs/` — audit, API and learning notes
 
@@ -78,4 +81,4 @@ The old root `features/` and `routes/` scaffolds are kept in this copy for recov
 
 ## Next milestone
 
-After confirming this source runs locally, integrate it into your existing Git repository on a separate branch, validate the migration, and commit the tested baseline. Then add in-app reminders (real date-driven alerts), deployment configuration and a portfolio demonstration.
+First merge the verified PostgreSQL integration and deploy the free-tier portfolio demo. Verify that data persists after redeploying before adding resume intelligence or job discovery.

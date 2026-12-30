@@ -1,4 +1,4 @@
-﻿name: Nexora CI
+name: Nexora CI
 
 on:
   push:
@@ -13,6 +13,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: nexora_test
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: nexora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexora_test -d nexora_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - name: Checkout repository
@@ -36,11 +50,21 @@ jobs:
       - name: API and database tests
         run: npm test
 
+      - name: PostgreSQL contract tests
+        run: npm run test:postgres
+        env:
+          TEST_POSTGRES_URL: postgres://nexora_test:test-only-password@127.0.0.1:5432/nexora_test
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
       - name: Build and test application
         run: npm run test:e2e
+
+      - name: Browser tests with PostgreSQL
+        run: node --test tests/browser.e2e.mjs
+        env:
+          TEST_POSTGRES_URL: postgres://nexora_test:test-only-password@127.0.0.1:5432/nexora_test
 
       - name: Responsive UI tests
         run: node --test tests/ui-design.e2e.mjs

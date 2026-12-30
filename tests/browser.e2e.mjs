@@ -3,12 +3,17 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
 import { createApp } from '../server/app.mjs'
+import { postgresFixture } from './test-postgres.mjs'
 
 test('real browser: protected routes, registration, both trackers, profile, preparation, settings, refresh and account isolation', { timeout: 90000 }, async t => {
-  const { server, closeDatabase } = createApp({ staticDir:'dist' })
+  const isolated = process.env.TEST_POSTGRES_URL ? await postgresFixture() : null
+  let app
+  try { app = await createApp({ staticDir:'dist', databaseUrl:isolated?.databaseUrl }) }
+  catch (error) { if (isolated) await isolated.cleanup(); throw error }
+  const { server, closeDatabase } = app
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
-  t.after(async()=>{ await new Promise(resolve=>server.close(resolve)); closeDatabase() })
+  t.after(async()=>{ await new Promise(resolve=>server.close(resolve)); await closeDatabase(); if (isolated) await isolated.cleanup() })
   const origin='http://127.0.0.1:'+server.address().port
   const browser=await chromium.launch({ headless:true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {}) })
   t.after(()=>browser.close())

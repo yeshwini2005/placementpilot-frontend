@@ -5,15 +5,32 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
+import pg from 'pg'
+import { postgresFixture } from './test-postgres.mjs'
+import { readConfig } from '../server/config.mjs'
 import { createApp } from '../server/app.mjs'
 import { dashboardStats } from '../src/lib/dashboard.js'
 
+const postgresMode = process.env.NEXORA_TEST_POSTGRES === '1'
 async function start(dbPath = ':memory:', options = {}) {
-  const app = createApp({ dbPath, ...options })
-  app.server.listen(0, '127.0.0.1')
-  await once(app.server, 'listening')
+  const isolated = postgresMode && !options.databaseUrl ? await postgresFixture() : null
+  let app
+  try {
+    app = await createApp({ dbPath, databaseUrl: isolated?.databaseUrl, ...options })
+    app.server.listen(0, '127.0.0.1')
+    await once(app.server, 'listening')
+  } catch (error) {
+    if (app) await app.closeDatabase()
+    if (isolated) await isolated.cleanup()
+    throw error
+  }
   const origin = 'http://127.0.0.1:' + app.server.address().port
-  async function close() { await new Promise(resolve => app.server.close(resolve)); app.closeDatabase() }
+  async function close() {
+    await new Promise(resolve => app.server.close(resolve))
+    await app.closeDatabase()
+    if (isolated) await isolated.cleanup()
+  }
   return { origin, close }
 }
 function client(origin) {
@@ -145,66 +162,107 @@ test('cross-origin writes are rejected and malformed JSON is reported', async t 
   const response = await fetch(app.origin + '/api/applications', {method:'POST',headers:{cookie:other.cookie(),'Content-Type':'application/json'},body:'{broken'})
   assert.equal(response.status,400)
 })
-test('database persists across process restarts, password and session token are not stored in plaintext', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'nexora-test-'))
-  const dbPath = join(dir, 'test.sqlite')
-
-  let app, restarted, db
-
+test('database and sessions survive an app restart; password and session token are hashed', async () => {
+  const dir = postgresMode ? null : mkdtempSync(join(tmpdir(), 'nexora-test-'))
+  const dbPath = dir ? join(dir, 'test.sqlite') : ':memory:'
+  const isolated = postgresMode ? await postgresFixture() : null
+  const options = isolated ? { databaseUrl: isolated.databaseUrl } : {}
+  let app, restarted, db, connection
   try {
-    app = await start(dbPath)
+    app = await start(dbPath, options)
     const c = client(app.origin)
-
-    await signup(c)
+    assert.equal((await signup(c)).status, 201)
     const token = c.cookie().split('=')[1]
-
-    await c.call('/applications', 'POST', application)
-
+    assert.equal((await c.call('/applications', 'POST', application)).status, 201)
     await app.close()
     app = undefined
-
-    db = new DatabaseSync(dbPath)
-
-    assert.notEqual(
-      db.prepare('SELECT password_hash FROM users').get().password_hash,
-      password
-    )
-
-    assert.notEqual(
-      db.prepare('SELECT token_hash FROM sessions').get().token_hash,
-      token
-    )
-
-    db.close()
-    db = undefined
-
-    restarted = await start(dbPath)
+    let userRow, sessionRow
+    if (isolated) {
+      connection = new pg.Client({ connectionString: isolated.databaseUrl })
+      await connection.connect()
+      userRow = (await connection.query('SELECT salt, password_hash FROM users')).rows[0]
+      sessionRow = (await connection.query('SELECT token_hash FROM sessions')).rows[0]
+      await connection.end()
+      connection = undefined
+    } else {
+      db = new DatabaseSync(dbPath)
+      userRow = db.prepare('SELECT salt, password_hash FROM users').get()
+      sessionRow = db.prepare('SELECT token_hash FROM sessions').get()
+      db.close()
+      db = undefined
+    }
+    assert.notEqual(userRow.password_hash, password)
+    assert.match(userRow.salt, /^[a-f0-9]{32}$/)
+    assert.match(userRow.password_hash, /^[a-f0-9]{128}$/)
+    assert.equal(sessionRow.token_hash, createHash('sha256').update(token).digest('hex'))
+    assert.notEqual(sessionRow.token_hash, token)
+    restarted = await start(dbPath, options)
     const returned = client(restarted.origin)
-
-    const result = await returned.call(
-      '/workspace',
-      'GET',
-      undefined,
-      { cookie: 'nexora_session=' + token }
-    )
-
-    assert.equal(
-      result.body.applications[0].company,
-      application.company
-    )
+    const result = await returned.call('/workspace', 'GET', undefined, { cookie: 'nexora_session=' + token })
+    assert.equal(result.status, 200)
+    assert.equal(result.body.applications[0].company, application.company)
   } finally {
+    if (connection) await connection.end()
     if (db) db.close()
     if (restarted) await restarted.close()
     if (app) await app.close()
-
-    rmSync(dir, {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-      retryDelay: 100
-    })
+    if (isolated) await isolated.cleanup()
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 })
+
+test('production settings require a hosted database and HTTPS; TLS verification is enforced', () => {
+  assert.throws(() => readConfig({ NODE_ENV:'production' }), /DATABASE_URL/)
+  assert.throws(() => readConfig({ NODE_ENV:'production', DATABASE_URL:'postgres://example.invalid/db' }), /HTTPS/)
+  assert.throws(() => readConfig({ NODE_ENV:'production', DATABASE_URL:'sqlite://local', APP_ORIGIN:'https://nexora.example' }), /PostgreSQL/)
+  const result = readConfig({ NODE_ENV:'production', DATABASE_URL:'postgres://test:secret@example.invalid/db?sslmode=disable', APP_ORIGIN:'https://nexora.example', SECURE_COOKIES:'false' })
+  assert.equal(result.host,'0.0.0.0')
+  assert.equal(result.app.secureCookies,true)
+  assert.equal(result.app.publicOrigin,'https://nexora.example')
+  assert.equal(new URL(result.app.databaseUrl).searchParams.get('sslmode'),'verify-full')
+  assert.equal(readConfig({}).app.databaseUrl,undefined)
+})
+
+test('production requests enforce exact HTTPS origin, secure cookies and response headers', async t => {
+  const publicOrigin = 'https://nexora.example'
+  const app = await start(':memory:', { publicOrigin, secureCookies:true })
+  t.after(app.close)
+  const c = client(app.origin)
+  const body = { name:'Student', email:'student@example.test', password }
+  for (const origin of [undefined,'http://nexora.example','https://evil.example']) {
+    const headers = origin ? { origin } : {}
+    assert.equal((await c.call('/auth/register','POST',body,headers)).status,403)
+  }
+  const result = await c.call('/auth/register','POST',body,{origin:publicOrigin})
+  assert.equal(result.status,201)
+  assert.match(result.headers.get('set-cookie'), /HttpOnly; SameSite=Strict; Max-Age=\d+; Secure/)
+  assert.match(result.headers.get('strict-transport-security'), /max-age=/)
+  assert.match(result.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  assert.equal(result.headers.get('x-frame-options'),'DENY')
+  assert.equal((await c.call('/auth/logout','POST',undefined,{origin:publicOrigin})).status,200)
+})
+
+test('concurrent preparation changes do not overwrite each other', async t => {
+  const c = await fixture(t); await signup(c)
+  const results = await Promise.all([
+    c.call('/preparation/1/101','PATCH',{progress:100}),
+    c.call('/preparation/1/102','PATCH',{progress:50}),
+  ])
+  for (const result of results) assert.equal(result.status,200)
+  const topics = (await c.call('/workspace')).body.categories[0].topics
+  assert.equal(topics.find(topic => topic.id === 101).progress,100)
+  assert.equal(topics.find(topic => topic.id === 102).progress,50)
+})
+
+test('SQL-like values are treated as data, not executable SQL', async t => {
+  const c = await fixture(t); await signup(c)
+  const company = "Acme'; DROP TABLE users; --"
+  const result = await c.call('/applications','POST',{...application,company})
+  assert.equal(result.status,201)
+  assert.equal((await c.call('/applications/'+result.body.id)).body.company,company)
+  assert.equal((await c.call('/auth/me')).status,200)
+})
+
 test('dashboard excludes past/closed deadlines and past interviews', () => {
   const now=new Date(2026,11,29,12)
   const stats=dashboardStats([

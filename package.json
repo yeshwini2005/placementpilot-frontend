@@ -11,11 +11,14 @@
     "server": "node server/index.mjs",
     "start": "node server/index.mjs",
     "test": "node --test tests/api.test.mjs",
-    "test:e2e": "npm run build && node --test tests/browser.e2e.mjs"
+    "test:e2e": "npm run build && node --test tests/browser.e2e.mjs",
+    "test:postgres": "node --test tests/postgres.test.mjs",
+    "test:ui": "node --test tests/ui-design.e2e.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "lucide-react": "^1.32.0",
+    "pg": "8.23.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.2",

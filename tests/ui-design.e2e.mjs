@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import { createApp } from '../server/app.mjs'
 
 test('redesigned workspace is responsive and navigation and password visibility work', {timeout:90000}, async () => {
-  const app=createApp({staticDir:'dist'})
+  const app=await createApp({staticDir:'dist'})
   app.server.listen(0,'127.0.0.1')
   await once(app.server,'listening')
   const origin='http://127.0.0.1:'+app.server.address().port
@@ -70,6 +70,6 @@ test('redesigned workspace is responsive and navigation and password visibility 
   } finally {
     if (browser) await browser.close()
     await new Promise(resolve=>app.server.close(resolve))
-    app.closeDatabase()
+    await app.closeDatabase()
   }
 })
