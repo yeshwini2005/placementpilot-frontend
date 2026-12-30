@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   ArrowLeft,
   CalendarDays,
@@ -17,6 +18,7 @@ import {
 import { useInterviews } from "../context/InterviewContext"
 
 function InterviewDetails() {
+  const { busy, error, run } = useAction()
   const { id } = useParams()
   const navigate = useNavigate()
 
@@ -58,8 +60,10 @@ function InterviewDetails() {
 
     if (!confirmed) return
 
-    deleteInterview(interview.id)
-    navigate("/interviews")
+    run(async () => {
+      await deleteInterview(interview.id)
+      navigate("/interviews")
+    })
   }
 
   const timeline = [
@@ -91,6 +95,7 @@ function InterviewDetails() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
 
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {/* Back */}
       <Link
         to="/interviews"
@@ -149,7 +154,7 @@ function InterviewDetails() {
             </Link>
 
             <button
-              onClick={handleDelete}
+              onClick={handleDelete} disabled={busy}
               className="inline-flex items-center gap-2 rounded-xl border border-red-100 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
             >
               <Trash2 size={16} />

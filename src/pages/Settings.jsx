@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   Bell,
   Monitor,
@@ -8,21 +9,22 @@ import { useState } from "react"
 import { useSettings } from "../context/SettingsContext"
 
 function Settings() {
-  const { settings, updateSettings } = useSettings()
+  const { settings: storedSettings, updateSettings } = useSettings()
+  const [settings, setSettings] = useState(storedSettings)
+  const { busy, error, run } = useAction()
   const [saved, setSaved] = useState(false)
 
   const handleChange = (name) => {
-    updateSettings({ [name]: !settings[name] })
+    setSettings(previous => ({ ...previous, [name]: !previous[name] }))
 
     setSaved(false)
   }
 
   const handleSave = () => {
-    setSaved(true)
-
-    setTimeout(() => {
-      setSaved(false)
-    }, 3000)
+    run(async () => {
+      await updateSettings(settings)
+      setSaved(true)
+    })
   }
 
   return (
@@ -35,7 +37,7 @@ function Settings() {
         </h1>
 
         <p className="mt-1 text-sm text-slate-500">
-          Manage your PlacementPilot preferences.
+          Manage your Nexora preferences.
         </p>
       </div>
 
@@ -53,7 +55,7 @@ function Settings() {
             </h2>
 
             <p className="mt-1 text-xs text-slate-400">
-              Control reminders and alerts.
+              Saved preferences only. Delivery of reminders is planned.
             </p>
           </div>
         </div>
@@ -62,7 +64,7 @@ function Settings() {
 
           <SettingRow
             title="Enable Notifications"
-            description="Receive important PlacementPilot notifications."
+            description="Receive important Nexora notifications."
             enabled={settings.notifications}
             onChange={() => handleChange("notifications")}
           />
@@ -123,7 +125,7 @@ function Settings() {
             </h2>
 
             <p className="mt-1 text-xs text-slate-400">
-              Customize how PlacementPilot looks.
+              Customize how Nexora looks.
             </p>
           </div>
         </div>
@@ -131,7 +133,7 @@ function Settings() {
         <div className="p-6">
           <SettingRow
             title="Dark Mode"
-            description="Use a darker appearance throughout the application."
+            description="Saved preference only; dark theme is planned."
             enabled={settings.darkMode}
             onChange={() => handleChange("darkMode")}
           />
@@ -164,7 +166,7 @@ function Settings() {
             </p>
 
             <p className="mt-1 text-sm text-slate-500">
-              Your account security settings will be available after backend authentication is connected.
+              Your account uses password hashing and a server-side session. Password reset and account-management options are planned.
             </p>
           </div>
         </div>
@@ -173,6 +175,7 @@ function Settings() {
       {/* Save */}
       <div className="flex items-center justify-end gap-4">
 
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {saved && (
           <p className="text-sm font-medium text-emerald-600">
             Settings saved successfully!
@@ -180,7 +183,7 @@ function Settings() {
         )}
 
         <button
-          onClick={handleSave}
+          onClick={handleSave} disabled={busy}
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700"
         >
           <Save size={17} />
@@ -225,6 +228,7 @@ function SettingRow({
 
       <button
         type="button"
+        role="switch" aria-checked={enabled} aria-label={title}
         disabled={disabled}
         onClick={onChange}
         className={`relative h-6 w-11 shrink-0 rounded-full transition ${

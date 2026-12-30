@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   ArrowLeft,
   CalendarDays,
@@ -12,6 +13,7 @@ import { useEffect, useState } from "react"
 import { useApplications } from "../context/ApplicationContext"
 
 function EditApplication() {
+  const { busy, error, run } = useAction()
   const { id } = useParams()
   const navigate = useNavigate()
 
@@ -75,10 +77,10 @@ function EditApplication() {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-
-    updateApplication(application.id, formData)
-
-    navigate(`/applications/${application.id}`)
+    run(async () => {
+      await updateApplication(application.id, formData)
+      navigate(`/applications/${application.id}`)
+    })
   }
 
   return (
@@ -104,6 +106,7 @@ function EditApplication() {
       </div>
 
       {/* Form */}
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <form
         onSubmit={handleSubmit}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
@@ -181,7 +184,7 @@ function EditApplication() {
 
                 <input
                   type="date"
-                  name="appliedDate"
+                  name="appliedDate" required
                   value={formData.appliedDate}
                   onChange={handleChange}
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
@@ -238,7 +241,7 @@ function EditApplication() {
             </Link>
 
             <button
-              type="submit"
+              type="submit" disabled={busy}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
               <Save size={17} />

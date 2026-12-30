@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import { ArrowLeft, CalendarDays, Save } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useState } from "react"
@@ -5,6 +6,7 @@ import { useApplications } from "../context/ApplicationContext"
 import { useNavigate } from "react-router-dom"
 
 function AddApplication() {
+  const { busy, error, run } = useAction()
   const { addApplication } = useApplications()
   const navigate = useNavigate()
   const [formData, setFormData] = useState({
@@ -26,12 +28,12 @@ function AddApplication() {
   }
 
   const handleSubmit = (e) => {
-  e.preventDefault()
-
-  addApplication(formData)
-
-  navigate("/applications")
-}
+    e.preventDefault()
+    run(async () => {
+      await addApplication(formData)
+      navigate("/applications")
+    })
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -56,6 +58,7 @@ function AddApplication() {
       </div>
 
       {/* Form */}
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <form
         onSubmit={handleSubmit}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
@@ -135,7 +138,7 @@ function AddApplication() {
 
                 <input
                   type="date"
-                  name="appliedDate"
+                  name="appliedDate" required
                   value={formData.appliedDate}
                   onChange={handleChange}
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
@@ -193,7 +196,7 @@ function AddApplication() {
             </Link>
 
             <button
-              type="submit"
+              type="submit" disabled={busy}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700"
             >
               <Save size={17} />

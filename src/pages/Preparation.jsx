@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   BookOpen,
   CheckCircle2,
@@ -9,6 +10,7 @@ import { useState } from "react"
 import { usePreparation } from "../context/PreparationContext"
 
 function Preparation() {
+  const { busy, error, run } = useAction()
   const {
     categories,
     updateTopicProgress,
@@ -57,6 +59,7 @@ function Preparation() {
         </p>
       </div>
 
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {/* Overall progress */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
@@ -230,25 +233,17 @@ function Preparation() {
 
               {/* Progress control */}
               <div className="mt-4 flex items-center gap-3">
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="5"
+                <label className="text-sm text-slate-600" htmlFor={`progress-${topic.id}`}>Progress</label>
+                <select
+                  id={`progress-${topic.id}`}
+                  aria-label={`${topic.name} progress`}
                   value={topic.progress}
-                  onChange={(e) =>
-                    updateTopicProgress(
-                      selected.id,
-                      topic.id,
-                      e.target.value
-                    )
-                  }
-                  className="w-full accent-indigo-600"
-                />
-
-                <span className="hidden text-xs text-slate-400 sm:block">
-                  Drag to update
-                </span>
+                  disabled={busy}
+                  onChange={e => { const value = Number(e.target.value); run(() => updateTopicProgress(selected.id, topic.id, value)) }}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                >
+                  {Array.from({ length: 21 }, (_, i) => i * 5).map(value => <option key={value} value={value}>{value}%</option>)}
+                </select>
               </div>
             </div>
           ))}

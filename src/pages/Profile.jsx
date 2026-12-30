@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
     User,
     Mail,
@@ -10,6 +11,7 @@ import { useEffect, useState } from "react"
 import { useProfile } from "../context/ProfileContext"
 
 function Profile() {
+    const { busy, error, run } = useAction()
     const { profile, updateProfile } = useProfile()
 
     const [formData, setFormData] = useState(profile)
@@ -21,6 +23,7 @@ function Profile() {
 
     const handleChange = (e) => {
         const { name, value } = e.target
+        setSaved(false)
 
         setFormData((prev) => ({
             ...prev,
@@ -31,12 +34,10 @@ function Profile() {
     const handleSubmit = (e) => {
         e.preventDefault()
 
-        updateProfile(formData)
-        setSaved(true)
-
-        setTimeout(() => {
-            setSaved(false)
-        }, 3000)
+        run(async () => {
+            await updateProfile(formData)
+            setSaved(true)
+        })
     }
 
     return (
@@ -112,9 +113,8 @@ function Profile() {
 
                                 <input
                                     type="email"
-                                    name="email"
+                                    name="email" readOnly
                                     value={formData.email}
-                                    onChange={handleChange}
                                     required
                                     className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
                                 />
@@ -238,6 +238,7 @@ function Profile() {
                     {/* Save */}
                     <div className="flex items-center justify-end gap-4 border-t border-slate-100 pt-6">
 
+                        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                         {saved && (
                             <p className="text-sm font-medium text-emerald-600">
                                 Profile saved successfully!
@@ -245,7 +246,7 @@ function Profile() {
                         )}
 
                         <button
-                            type="submit"
+                            type="submit" disabled={busy}
                             className="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white transition hover:bg-indigo-700"
                         >
                             <Save size={17} />

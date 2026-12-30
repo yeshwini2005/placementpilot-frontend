@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   ArrowLeft,
   CalendarDays,
@@ -11,6 +12,7 @@ import { useState } from "react"
 import { useInterviews } from "../context/InterviewContext"
 
 function AddInterview() {
+  const { busy, error, run } = useAction()
   const navigate = useNavigate()
   const { addInterview } = useInterviews()
 
@@ -37,9 +39,10 @@ function AddInterview() {
 
   const handleSubmit = (e) => {
     e.preventDefault()
-
-    addInterview(formData)
-    navigate("/interviews")
+    run(async () => {
+      await addInterview(formData)
+      navigate("/interviews")
+    })
   }
 
   return (
@@ -63,6 +66,7 @@ function AddInterview() {
         </p>
       </div>
 
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <form
         onSubmit={handleSubmit}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
@@ -248,7 +252,7 @@ function AddInterview() {
             </Link>
 
             <button
-              type="submit"
+              type="submit" disabled={busy}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
               <Save size={17} />

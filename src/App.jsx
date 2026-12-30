@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom"
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
 
 import AppLayout from "./layouts/AppLayout"
 import AddApplication from "./pages/AddApplication"
@@ -29,9 +29,9 @@ function App() {
         <Route path="/register" element={<Register />} />
 
         {/* Application pages */}
-        <Route element={<AppLayout />}>
+        <Route element={<ProtectedRoute />}>
 
-          <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
 
             <Route
               path="/dashboard"
@@ -97,6 +97,7 @@ function App() {
 
         </Route>
 
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   )

@@ -1,219 +1,47 @@
-import {
-  ArrowRight,
-  LockKeyhole,
-  Mail,
-  User,
-} from "lucide-react"
-import {
-  Link,
-  useNavigate,
-} from "react-router-dom"
-import { useState } from "react"
+import { Link, useNavigate, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { useAuth } from '../context/auth'
+import AuthShell from '../components/AuthShell'
 
-function Register() {
-  const navigate = useNavigate()
-
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-  })
-
-  const [error, setError] = useState("")
-
-  const handleChange = (e) => {
-    const { name, value } = e.target
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }))
-
-    setError("")
+export default function Register() {
+  const navigate=useNavigate()
+  const { register, user, loading }=useAuth()
+  const [form,setForm]=useState({name:'',email:'',password:'',confirmPassword:''})
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [visible,setVisible]=useState(false)
+  const change=event=>{setForm(previous=>({...previous,[event.target.name]:event.target.value}));setError('')}
+  const submit=async event=>{
+    event.preventDefault()
+    if (busy) return
+    if (Object.values(form).some(value=>!value)) {setError('Please fill in all fields.');return}
+    if (form.password.length<8) {setError('Password must contain at least 8 characters.');return}
+    if (form.password!==form.confirmPassword) {setError('Passwords do not match.');return}
+    setBusy(true)
+    try {
+      await register(form.name,form.email,form.password)
+      navigate('/dashboard',{replace:true})
+    } catch(error) {setError(error.message)}
+    finally {setBusy(false)}
   }
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-
-    if (
-      !formData.name ||
-      !formData.email ||
-      !formData.password ||
-      !formData.confirmPassword
-    ) {
-      setError("Please fill in all fields.")
-      return
-    }
-
-    if (formData.password.length < 6) {
-      setError("Password must contain at least 6 characters.")
-      return
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match.")
-      return
-    }
-
-    navigate("/login")
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50 px-4 py-10">
-      <div className="mx-auto flex min-h-[80vh] max-w-md items-center">
-
-        <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-
-          {/* Logo */}
-          <div className="text-center">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 font-bold text-white">
-                P
-              </div>
-
-              <span className="text-xl font-bold text-slate-900">
-                PlacementPilot
-              </span>
-            </Link>
-
-            <h1 className="mt-8 text-2xl font-bold text-slate-900">
-              Create your account
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Start organizing your placement journey.
-            </p>
-          </div>
-
-          {/* Error */}
-          {error && (
-            <div className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-              {error}
-            </div>
-          )}
-
-          {/* Form */}
-          <form
-            onSubmit={handleSubmit}
-            className="mt-7 space-y-5"
-          >
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Full Name
-              </label>
-
-              <div className="relative">
-                <User
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="Your name"
-                  className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Email
-              </label>
-
-              <div className="relative">
-                <Mail
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder="you@example.com"
-                  className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Password
-              </label>
-
-              <div className="relative">
-                <LockKeyhole
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="At least 6 characters"
-                  className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Confirm Password
-              </label>
-
-              <div className="relative">
-                <LockKeyhole
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="password"
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  placeholder="Repeat your password"
-                  className="h-11 w-full rounded-xl border border-slate-200 pl-10 pr-4 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white transition hover:bg-indigo-700"
-            >
-              Create Account
-              <ArrowRight size={17} />
-            </button>
-
-          </form>
-
-          <p className="mt-7 text-center text-sm text-slate-500">
-            Already have an account?{" "}
-            <Link
-              to="/login"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
-            >
-              Sign in
-            </Link>
-          </p>
-
-        </div>
-      </div>
-    </div>
-  )
+  if (loading) return <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-600">Checking your session…</div>
+  if (user) return <Navigate to="/dashboard" replace/>
+  return <AuthShell title="Create your account" description="Start your private placement workspace."
+    footer={<>Already have an account? <Link to="/login" className="font-semibold text-indigo-700 hover:underline">Sign in</Link></>}>
+    <form onSubmit={submit} className="space-y-4">
+      {error && <p role="alert" className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <div><label htmlFor="register-name" className="mb-2 block text-[13px] font-semibold text-slate-700">Full name</label>
+        <input id="register-name" name="name" type="text" autoComplete="name" placeholder="Your full name" required value={form.name} onChange={change} className="nx-field"/></div>
+      <div><label htmlFor="register-email" className="mb-2 block text-[13px] font-semibold text-slate-700">Email address</label>
+        <input id="register-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={change} className="nx-field"/></div>
+      <div><label htmlFor="register-password" className="mb-2 block text-[13px] font-semibold text-slate-700">Password</label>
+        <div className="relative"><input id="register-password" name="password" type={visible?'text':'password'} autoComplete="new-password" placeholder="At least 8 characters" minLength={8} required value={form.password} onChange={change} className="nx-field pr-12"/>
+          <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-slate-800" aria-label={visible?'Hide password':'Show password'} aria-pressed={visible} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button>
+        </div></div>
+      <div><label htmlFor="register-confirm" className="mb-2 block text-[13px] font-semibold text-slate-700">Confirm password</label>
+        <input id="register-confirm" name="confirmPassword" type={visible?'text':'password'} autoComplete="new-password" placeholder="Re-enter your password" required value={form.confirmPassword} onChange={change} className="nx-field"/></div>
+      <button className="nx-button nx-primary w-full !min-h-[46px]" type="submit" disabled={busy}>{busy?'Creating account…':'Create Account'}<ArrowRight size={17}/></button>
+    </form>
+  </AuthShell>
 }
-
-export default Register

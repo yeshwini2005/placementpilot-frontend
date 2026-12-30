@@ -1,3 +1,4 @@
+import { useAction } from "../lib/useAction"
 import {
   ArrowLeft,
   CalendarDays,
@@ -12,6 +13,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { useApplications } from "../context/ApplicationContext"
 
 function ApplicationDetails() {
+  const { busy, error, run } = useAction()
   const { id } = useParams()
   const navigate = useNavigate()
   const { applications, deleteApplication } = useApplications()
@@ -49,8 +51,10 @@ function ApplicationDetails() {
 
     if (!confirmed) return
 
-    deleteApplication(application.id)
-    navigate("/applications")
+    run(async () => {
+      await deleteApplication(application.id)
+      navigate("/applications")
+    })
   }
 
   const timeline = [
@@ -93,6 +97,7 @@ function ApplicationDetails() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
 
+      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {/* Back */}
       <Link
         to="/applications"
@@ -138,7 +143,7 @@ function ApplicationDetails() {
             </Link>
 
             <button
-              onClick={handleDelete}
+              onClick={handleDelete} disabled={busy}
               className="inline-flex items-center gap-2 rounded-xl border border-red-100 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
             >
               <Trash2 size={16} />
